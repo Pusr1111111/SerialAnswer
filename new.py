@@ -33,7 +33,8 @@ def a(type,seq,length=b''):
 #A5 5A type seq 长度
         data_to_send = header + length
 #+数据
-        crc_result = _crc(data_to_send)
+        crc_result = _crc(data_to_send[2:])
+#字头不参与运算
         crc_low = crc_result & 0xFF
 #校验玛低字节
         crc_high = (crc_result >> 8) & 0xFF

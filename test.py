@@ -14,7 +14,7 @@ def _crc(data_bytes):
 	crc = 0xFFFF
 	for byte in data_bytes:
 #一个一个字节遍历
-		crc = crc^(byte << 8)
+		crc = crc ^ (byte << 8)
 #左移，再与余数亦或
 		for _ in range(8):
 #因为一字节八比特，所以内部循环八次。_在python中指变量用不到，占位置。
@@ -22,7 +22,7 @@ def _crc(data_bytes):
 			if crc & 0x8000:
 #判断最高位是不是1，0x8000表示1000000000000000,&按位于。
 #如果最高位是1,则结果非零，判断为真。
-				crc = (crc << 1)^0x1021
+				crc = (crc << 1) ^ 0x1021
 			else:
 				crc = crc << 1
 			crc &= 0xFFFF
@@ -37,7 +37,8 @@ def a(type,seq,length=b''):
 #A5 5A type seq 长度
 	data_to_send = header +length
 #+数据
-	crc_result = _crc(data_to_send)
+	crc_result = _crc(data_to_send[2:])
+#此处A5 5A 不参与crc运算【2：】表示从2到结束参与运算
 	crc_low = crc_result & 0xFF
 #校验玛低字节
 	crc_high = (crc_result >> 8) & 0xFF
