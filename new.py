@@ -56,8 +56,14 @@ except Exception as e:
 #捕捉异常并命名为e
         print (f"连接失败：{e}")
         exit()
-
-seq_num = 0 
+# 尝试从本地文件读取上次保存的序号
+try:
+    with open("seq.txt", "r") as f:
+#"r"指读取模式，with。。。as f是上下文管理器，with执行完毕则关掉文件
+        seq_num = int(f.read().strip())
+#f.read().strip()指读取并清理，。strip（）去掉字符串首尾的换行符，空格等空白字符
+except FileNotFoundError:
+    seq_num = 0  # 如果第一次运行，没有文件，就从 0 开始
 #初始化请求序号
 with open("log.txt", "a", encoding="utf-8") as log_file:
 #以追加模式（a)打开叫做log.txt的文件。with可以在用完后自动关闭文件。
@@ -146,6 +152,10 @@ with open("log.txt", "a", encoding="utf-8") as log_file:
         seq_num = (seq_num + 1) % 256
         #序号数加一，除以256是因为如果序号数是255（FF）（一个字节最多存255）
 #，加一则重新变为零
+        # 将新的序号保存到本地文件，这样下次运行就不会冲突了
+        with open("seq.txt", "w") as f:
+#“w”指覆盖模式，文件只能存字符串，所以需要用str()zhuanhuan
+            f.write(str(seq_num))
         # 接收回复
         time.sleep(0.3)
         if ser.in_waiting:
