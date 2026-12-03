@@ -1,37 +1,115 @@
 import serial
+#导入pyserial库，使用串口操作相关功能
 import time 
-
+#时间库,延时等待time.sleep，见后
 def _crc(data_bytes):
+#定义函数 data-bytes是传入的字节数据
 	crc = 0xFFFF
 	for byte in data_bytes:
+#一个一个字节遍历
 		crc = crc^(byte << 8)
+#左移，再与余数亦或
 		for _ in range(8):
+#因为一字节八比特，所以内部循环八次。_在python中指变量用不到，占位置。
+#range（8）指生成01234567这八个数，相当于重复执行八次
 			if crc & 0x8000:
+#判断最高位是不是1，0x8000表示1000000000000000,&按位于。
+#如果最高位是1,则结果非零，判断为真。
 				crc = (crc << 1)^0x1021
 			else:
 				crc = crc << 1
 			crc &= 0xFFFF
+#按位于强制截断在16位之内，高位被清零了
 	return crc
 
 
-def a(type,seq,lens=b''):
-	header = bytes([0xA5,0x5A,0x03,type,seq,len(lens)])
-	data_to_send = header +lens
+def a(type,seq,length=b''):
+	header = bytes([0xA5,0x5A,0x03,type,seq,len(length)])
+#拼装数据头，bytes（）可以转换为字节流，‘’是字符串，b‘’是字节流，16进制
+	data_to_send = header +length
 	crc_result = _crc(data_to_send)
 	crc_low = crc_result & 0xFF
+#校验玛低字节
 	crc_high = (crc_result >> 8) & 0xFF
 	return data_to_send +bytes([crc_low,crc_high])
-
+#返回可发送的完整指令
 
 PORT = '/dev/pts/1'
+#定义串口路径
 BAUD = 115200
+
 try:
+#尝试执行，若报错则跳到except处理
 	ser = serial.Serial(PORT,BAUD,timeout=1)
-	print (f"成功连接"）
+#打开串口，timeout=1,表示读数据最多等1秒
+	print (f"成功连接")
+#f表示格式化字符串，加f后可以用{}把变量或筭式直接括起来填充
 except Exception as e:
+#捕捉异常并命名为e
 	print (f"连接失败：{e}")
 	exit()
 
+seq_num = 0 
+#初始化请求序号
+with open("log.txt", "a", encoding="utf-8") as log_file:
+#以追加模式（a)打开叫做log.txt的文件。with可以在用完后自动关闭文件。
+#utf8表示解码（？）环境，保证中文不乱码
+    log_file.write("\n\n========== 新的测试会话开始 ==========\n")
+#在日志文件log-file中写入分割线,.write()是python中文件写入方法，无回显
+    while True:
+#死循环，用于交互
+        print("\n--- 星门仪交互控制台 ---")
+        print("1. 查铭牌 (0x01)")
+        print("2. 测头取样 (0x02)")
+        print("q. 退出")
+        
+        choice = input("请选择要发送的指令: ")
+        
+        if choice == 'q':
+            log_file.write("========== 会话结束 ==========\n")
+            break
+            
+        if choice == '1':
+            # 调用你第二部分的打包函数，传空数据
+            frame = a(type=0x01, seq=seq_num, data_payload=b'')
+        elif choice == '2':
+            frame = a(type=0x02, seq=seq_num, data_payload=b'')
+        else:
+            print("输入无效，请重新输入！")
+            continue
+#跳出这一次循环，重新打印菜单
+        # 发送指令
+        send_hex = frame.hex(' ').upper()
+#frame指字节串对象，.hex()把字节转换为十六进制字符串，‘ ’用于在两个十六进制数
+#之间插入空格，.upper（）强制变大写
+#转换为十六进制字符串是为了给人类看并且确认，所以后面ser.write()括号内是frame
+        print(f" 发送: {send_hex}")
+        log_file.write(f" 发送: {send_hex}\n")
+        log_file.flush() # 立刻写入硬盘，防止数据丢失
+        #括号是执行这个函数的标志，否则表示属性或动作说明书
+        ser.write(frame)
+        #见上
+        # 序号递增（0~255循环），防止冲突
+        seq_num = (seq_num + 1) % 256
+        #序号数加一，除以256是因为如果序号数是255（FF）（一个字节最多存255）
+#，加一则重新变为零
+        # 接收回复
+        time.sleep(0.3)
+        if ser.in_waiting:
+#ser是连接好的串口，一旦有数据传来，in_waiting大于零，非零表示为真，if成立 
+           response = ser.read(ser.in_waiting)
+            recv_hex = response.hex(' ').upper()
+            print(f"收到: {recv_hex}")
+            log_file.write(f"收到: {recv_hex}\n")
+            log_file.flush()
+        else:
+            print("没收到回复")
+            log_file.write("没收到回复\n")
+            log_file.flush()
+
+# 退出循环后关闭串口
+ser.close()
+print("串口已安全关闭。聊天记录已保存至 log.txt")
 
 
 
