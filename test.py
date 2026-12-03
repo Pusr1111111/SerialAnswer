@@ -71,9 +71,9 @@ with open("log.txt", "a", encoding="utf-8") as log_file:
             
         if choice == '1':
             # 调用你第二部分的打包函数，传空数据
-            frame = a(type=0x01, seq=seq_num, data_payload=b'')
+            frame = a(type=0x01, seq=seq_num, length=b'')
         elif choice == '2':
-            frame = a(type=0x02, seq=seq_num, data_payload=b'')
+            frame = a(type=0x02, seq=seq_num, length=b'')
         else:
             print("输入无效，请重新输入！")
             continue
@@ -97,7 +97,7 @@ with open("log.txt", "a", encoding="utf-8") as log_file:
         time.sleep(0.3)
         if ser.in_waiting:
 #ser是连接好的串口，一旦有数据传来，in_waiting大于零，非零表示为真，if成立 
-           response = ser.read(ser.in_waiting)
+            response = ser.read(ser.in_waiting)
             recv_hex = response.hex(' ').upper()
             print(f"收到: {recv_hex}")
             log_file.write(f"收到: {recv_hex}\n")
