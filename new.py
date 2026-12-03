@@ -41,7 +41,7 @@ def a(type,seq,length=b''):
         return data_to_send + bytes([crc_low,crc_high])
 #返回可发送的完整指令，+校验玛
 
-PORT = '/dev/pts/1'
+PORT = '/dev/pts/0'
 #定义串口路径
 BAUD = 115200
 
