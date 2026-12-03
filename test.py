@@ -2,6 +2,13 @@ import serial
 #导入pyserial库，使用串口操作相关功能
 import time 
 #时间库,延时等待time.sleep，见后
+import struct
+#struct库，用于把人类数字，即角度转换成机器理解的十六进制
+
+
+
+
+
 def _crc(data_bytes):
 #定义函数 data-bytes是传入的字节数据
 	crc = 0xFFFF
@@ -24,15 +31,18 @@ def _crc(data_bytes):
 
 
 def a(type,seq,length=b''):
+#length是具体数据，也就是请求载荷
 	header = bytes([0xA5,0x5A,0x03,type,seq,len(length)])
 #拼装数据头，bytes（）可以转换为字节流，‘’是字符串，b‘’是字节流，16进制
+#A5 5A type seq 长度
 	data_to_send = header +length
+#+数据
 	crc_result = _crc(data_to_send)
 	crc_low = crc_result & 0xFF
 #校验玛低字节
 	crc_high = (crc_result >> 8) & 0xFF
 	return data_to_send +bytes([crc_low,crc_high])
-#返回可发送的完整指令
+#返回可发送的完整指令，+校验玛
 
 PORT = '/dev/pts/1'
 #定义串口路径
@@ -59,8 +69,12 @@ with open("log.txt", "a", encoding="utf-8") as log_file:
     while True:
 #死循环，用于交互
         print("\n--- 星门仪交互控制台 ---")
-        print("1. 查铭牌 (0x01)")
-        print("2. 测头取样 (0x02)")
+        print("1. 织仪铭牌 (0x01)（查星图号，粗侧方位及轴速，最低光强")
+        print("2. 测头取样 (0x02)（测当前角度光强")
+        print("3. 星图底账 (0x03) - 查历史最高光强")
+        print("4. 刻盘定向 (0x20) - 让针转到指定角度")
+        print("5. 观测底片 (0x30) - 提交入库认证")
+        print("6. 确认合相 (0x40) - 开门(极度危险!)")
         print("q. 退出")
         
         choice = input("请选择要发送的指令: ")
@@ -74,6 +88,45 @@ with open("log.txt", "a", encoding="utf-8") as log_file:
             frame = a(type=0x01, seq=seq_num, length=b'')
         elif choice == '2':
             frame = a(type=0x02, seq=seq_num, length=b'')
+        elif choice == '3':
+            frame = a(type=0x03, seq=seq_num, lens=b'') # 空载荷
+            
+        elif choice == '4':
+            # 0x20 需要 4 字节浮点数（目标角度
+            angle_str = input("请输入目标角度 (例如 90.0): ")
+            angle = float(angle_str)
+ # 转成浮点数
+            payload = struct.pack('<f', angle) # <f 代表小端 4 字节浮点
+            frame = a(type=0x20, seq=seq_num, lens=payload)
+        
+        elif choice == '5':
+                # 【实战模式】手动输入刚才测到的一笔真实数据
+            print("\n--- 准备交底片入库 (每次交 1 笔) ---")
+            sample_num = int(input("请输入样本号 (例如 2): "))
+            channel = int(input("请输入达标通道 (1/2/3): "))
+            angle = float(input("请输入该通道实测角 (例如 43.8): "))
+            light = int(input("请输入该通道实测光强 (例如 610): "))
+
+            n = 1 # 严格遵循手册，每次只交 1 笔
+            sample_bytes = struct.pack('<H', sample_num)
+#<表示字节序，小端模式，即低字节在前
+#H表示无符号短整形
+#B无符号字符型
+#f单精度浮点数
+            channel_bytes = struct.pack('<B', channel)
+            angle_bytes = struct.pack('<f', angle)
+            light_bytes = struct.pack('<H', light)
+                
+                # 拼装载荷
+            payload = struct.pack('<B', n) + sample_bytes + channel_bytes + angle_bytes + light_bytes
+            frame = a(type=0x30, seq=seq_num, length=payload)
+
+        elif choice == '6':
+                # 【原理】0x40 空载荷，直接开门
+            confirm = input("⚠️ 警告：光强没达标会扣血，确定开门吗？(y/n): ")
+            if confirm.lower() != 'y':
+                    continue # 不按 y 就重新选
+            frame = a(type=0x40, seq=seq_num, lens=b'')
         else:
             print("输入无效，请重新输入！")
             continue
@@ -110,6 +163,5 @@ with open("log.txt", "a", encoding="utf-8") as log_file:
 # 退出循环后关闭串口
 ser.close()
 print("串口已安全关闭。聊天记录已保存至 log.txt")
-
 
 
